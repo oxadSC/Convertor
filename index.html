@@ -99,8 +99,8 @@
   <div class="status-box" id="statusBox"></div>
 </div>
 
-<!-- Подключаем библиотеку с CDN -->
-<script src="https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.min.js"></script>
+<!-- Подключаем ЛОКАЛЬНУЮ библиотеку -->
+<script src="./ffmpeg.min.js"></script>
 <script>
   const { FFmpeg } = FFmpegWASM;
   const ffmpeg = new FFmpeg();
@@ -149,10 +149,11 @@
 
     try {
       if (!ffmpeg.loaded) {
-        // С GitHub Pages (HTTPS) эта конструкция сработает без ошибок CORS
+        // ВАЖНО: Теперь все пути локальные (лежат в репозитории GitHub)
         await ffmpeg.load({
-          coreURL: 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.js',
-          wasmURL: 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.wasm'
+          coreURL: './ffmpeg-core.js',
+          wasmURL: './ffmpeg-core.wasm',
+          classWorkerURL: './814.ffmpeg.js'
         });
       }
       log("FFmpeg успешно загружен.");
