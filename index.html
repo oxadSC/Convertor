@@ -149,10 +149,9 @@
 
     try {
       if (!ffmpeg.loaded) {
-        // ВАЖНО: Теперь все пути локальные (лежат в репозитории GitHub)
         await ffmpeg.load({
           coreURL: './ffmpeg-core.js',
-          wasmURL: './ffmpeg-core.wasm',
+          wasmURL: 'https://jsdelivr.net',
           classWorkerURL: './814.ffmpeg.js'
         });
       }
