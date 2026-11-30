@@ -83,11 +83,14 @@
 </div>
 
 <script>
-  const CDN = 'https://cdn.jsdelivr.net/npm/';
-  const FF12  = CDN + '@ffmpeg/ffmpeg@0.12.10/dist/umd';
-  const CORE12 = CDN + '@ffmpeg/core@0.12.6/dist/umd';
-  const FF11  = CDN + '@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js';
-  const CORE11 = CDN + '@ffmpeg/core@0.11.0/dist/ffmpeg-core.js';
+  const J = 'https://cdn.jsdelivr.net/npm/';
+  const U = 'https://unpkg.com/';
+  const SOURCES = [
+    { name: 'jsdelivr/umd', ff: J + '@ffmpeg/ffmpeg@0.12.10/dist/umd', core: J + '@ffmpeg/core@0.12.6/dist/umd' },
+    { name: 'jsdelivr/esm', ff: J + '@ffmpeg/ffmpeg@0.12.10/dist/umd', core: J + '@ffmpeg/core@0.12.6/dist/esm' },
+    { name: 'unpkg/umd',    ff: U + '@ffmpeg/ffmpeg@0.12.10/dist/umd', core: U + '@ffmpeg/core@0.12.6/dist/umd' },
+    { name: 'unpkg/esm',    ff: U + '@ffmpeg/ffmpeg@0.12.10/dist/umd', core: U + '@ffmpeg/core@0.12.6/dist/esm' },
+  ];
 
   const fileInput  = document.getElementById('fileInput');
   const fileName   = document.getElementById('fileName');
@@ -97,10 +100,10 @@
   const bar        = document.getElementById('bar');
   const barFill    = document.getElementById('barFill');
 
-  let engine = null;
+  let ffmpeg = null;
 
   function errText(e) {
-    if (e === undefined || e === null) return 'неизвестная ошибка (пустое сообщение)';
+    if (e === undefined || e === null) return 'пустое сообщение об ошибке';
     if (typeof e === 'string') return e;
     if (e.message) return e.message;
     if (e.type) return 'событие "' + e.type + '"';
@@ -141,63 +144,46 @@
     });
   }
 
-  // Способ A: ffmpeg 0.12 (воркер и ядро через blob)
-  async function initA() {
-    await loadScript(FF12 + '/ffmpeg.js');
+  async function tryLoad(src) {
+    if (typeof FFmpegWASM === 'undefined') await loadScript(src.ff + '/ffmpeg.js');
     const ff = new FFmpegWASM.FFmpeg();
     ff.on('progress', ({ progress }) => setProgress(progress));
-    await withTimeout(ff.load({
-      classWorkerURL: await toBlobURL(FF12 + '/814.ffmpeg.js', 'text/javascript'),
-      coreURL: await toBlobURL(CORE12 + '/ffmpeg-core.js', 'text/javascript'),
-      wasmURL: await toBlobURL(CORE12 + '/ffmpeg-core.wasm', 'application/wasm'),
-    }), 120000, 'ffmpeg 0.12');
-    return {
-      async convert(inName, data, outName) {
-        await ff.writeFile(inName, data);
-        const code = await ff.exec(['-i', inName, '-vn', '-c:a', 'libvorbis', '-q:a', '5', outName]);
-        if (code !== 0) throw new Error('ffmpeg вернул код ' + code);
-        const out = await ff.readFile(outName);
-        try { await ff.deleteFile(inName); } catch (e) {}
-        try { await ff.deleteFile(outName); } catch (e) {}
-        return out;
-      }
-    };
-  }
-
-  // Способ B: ffmpeg 0.11 (нужен SharedArrayBuffer)
-  async function initB() {
-    if (typeof SharedArrayBuffer === 'undefined') {
-      throw new Error('в этом браузере/на этом хостинге нет SharedArrayBuffer');
+    try {
+      await withTimeout(ff.load({
+        classWorkerURL: await toBlobURL(src.ff + '/814.ffmpeg.js', 'text/javascript'),
+        coreURL: await toBlobURL(src.core + '/ffmpeg-core.js', 'text/javascript'),
+        wasmURL: await toBlobURL(src.core + '/ffmpeg-core.wasm', 'application/wasm'),
+      }), 120000, 'загрузка');
+    } catch (e) {
+      try { ff.terminate(); } catch (x) {}
+      throw e;
     }
-    await loadScript(FF11);
-    const ff = FFmpeg.createFFmpeg({
-      corePath: CORE11,
-      log: false,
-      progress: ({ ratio }) => setProgress(ratio)
-    });
-    await withTimeout(ff.load(), 120000, 'ffmpeg 0.11');
-    return {
-      async convert(inName, data, outName) {
-        ff.FS('writeFile', inName, data);
-        await ff.run('-i', inName, '-vn', '-c:a', 'libvorbis', '-q:a', '5', outName);
-        const out = ff.FS('readFile', outName);
-        try { ff.FS('unlink', inName); } catch (e) {}
-        try { ff.FS('unlink', outName); } catch (e) {}
-        return out;
-      }
-    };
+    return ff;
   }
 
   async function loadEngine() {
-    if (engine) return;
+    if (ffmpeg) return;
     const problems = [];
-    setLog('Загружаю конвертер (один раз, ~30 МБ)...');
-    try { engine = await initA(); return; }
-    catch (e) { problems.push('Способ 1: ' + errText(e)); }
-    setLog('Пробую запасной способ...');
-    try { engine = await initB(); return; }
-    catch (e) { problems.push('Способ 2: ' + errText(e)); }
+    for (let i = 0; i < SOURCES.length; i++) {
+      setLog('Загружаю конвертер (вариант ' + (i + 1) + '/' + SOURCES.length + ', ~30 МБ)...');
+      try {
+        ffmpeg = await tryLoad(SOURCES[i]);
+        return;
+      } catch (e) {
+        problems.push(SOURCES[i].name + ': ' + errText(e));
+      }
+    }
     throw new Error(problems.join('\n'));
+  }
+
+  async function convertOne(inName, data, outName) {
+    await ffmpeg.writeFile(inName, data);
+    const code = await ffmpeg.exec(['-i', inName, '-vn', '-c:a', 'libvorbis', '-q:a', '5', outName]);
+    if (code !== 0) throw new Error('ffmpeg вернул код ' + code);
+    const out = await ffmpeg.readFile(outName);
+    try { await ffmpeg.deleteFile(inName); } catch (e) {}
+    try { await ffmpeg.deleteFile(outName); } catch (e) {}
+    return out;
   }
 
   function addRow(text, href, downloadName, failed) {
@@ -244,7 +230,7 @@
       convertBtn.textContent = 'Конвертировать';
       convertBtn.disabled = false;
       bar.classList.remove('on');
-      engine = null;
+      ffmpeg = null;
       return;
     }
 
@@ -257,9 +243,9 @@
 
       try {
         const data = new Uint8Array(await file.arrayBuffer());
-        const out = await engine.convert('input_' + i + '.mp3', data, 'output_' + i + '.ogg');
+        const out = await convertOne('input_' + i + '.mp3', data, 'output_' + i + '.ogg');
         if (!out || !out.length) throw new Error('пустой результат');
-        const url = URL.createObjectURL(new Blob([out.buffer ? out : new Uint8Array(out)], { type: 'audio/ogg' }));
+        const url = URL.createObjectURL(new Blob([out], { type: 'audio/ogg' }));
         const outFile = file.name.replace(/\.mp3$/i, '') + '.ogg';
         addRow('✓ ' + outFile, url, outFile, false);
         okCount++;
