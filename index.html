@@ -2,139 +2,154 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MP3 → OGG Конвертер</title>
 <style>
   :root {
-    --bg: #121212;
-    --surface: #1e1e1e;
-    --primary: #4CAF50;
-    --primary-disabled: #2b4a2e;
-    --text: #ffffff;
-    --text-muted: #888888;
-    --border: #333333;
+    --bg: #1c1917;
+    --surface: #292524;
+    --surface2: #3a3532;
+    --primary: #e0a96d;
+    --primary-dark: #5a4630;
+    --text: #f5efe8;
+    --muted: #a8a29e;
+    --ok: #9bc88b;
+    --err: #e58a7b;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
-    margin: 0; padding: 20px;
-    background-color: var(--bg); color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    display: flex; flex-direction: column; align-items: center;
-    min-height: 100vh;
+    margin: 0; padding: 20px; min-height: 100vh;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex; justify-content: center;
   }
-  .container {
-    width: 100%; max-width: 400px;
-    background: var(--surface);
-    padding: 24px; border-radius: 16px;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
-    margin-top: 20px;
+  .card {
+    width: 100%; max-width: 420px; height: fit-content; margin-top: 20px;
+    background: var(--surface); padding: 24px; border-radius: 20px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.35);
   }
-  h1 { margin: 0 0 20px 0; font-size: 22px; text-align: center; font-weight: 600; }
-  .file-input-wrapper {
-    position: relative; overflow: hidden; display: inline-block; width: 100%;
-    margin-bottom: 16px;
+  h1 { margin: 0 0 6px; font-size: 22px; text-align: center; }
+  .sub { text-align: center; color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  .pick {
+    position: relative; display: block; width: 100%; padding: 16px;
+    border: 2px dashed var(--surface2); border-radius: 14px;
+    text-align: center; font-size: 16px; cursor: pointer;
+    transition: border-color .2s, background .2s;
   }
-  .file-input-wrapper input[type=file] {
-    font-size: 100px; position: absolute; left: 0; top: 0; opacity: 0;
-    cursor: pointer; width: 100%; height: 100%;
+  .pick:active { background: var(--surface2); }
+  .pick input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+  .hint { color: var(--muted); font-size: 14px; text-align: center; margin: 12px 0 18px; word-break: break-all; }
+  .btn {
+    width: 100%; padding: 16px; border: none; border-radius: 14px;
+    background: var(--primary); color: #2a1f14;
+    font-size: 17px; font-weight: 600; cursor: pointer; transition: transform .1s, opacity .2s;
   }
-  .file-btn {
-    display: block; width: 100%; padding: 14px;
-    background: var(--border); color: var(--text);
-    text-align: center; border-radius: 10px;
-    font-size: 16px; font-weight: 500;
-    transition: background 0.2s;
+  .btn:disabled { background: var(--primary-dark); color: #8a7a68; cursor: not-allowed; }
+  .btn:not(:disabled):active { transform: scale(.98); }
+  .bar { height: 8px; background: var(--surface2); border-radius: 8px; overflow: hidden; margin-top: 16px; display: none; }
+  .bar.on { display: block; }
+  .bar div { height: 100%; width: 0%; background: var(--primary); transition: width .2s; }
+  .results { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--surface2); padding: 10px 12px; border-radius: 12px; font-size: 14px;
   }
-  .file-input-wrapper:active .file-btn { background: #444; }
-  .file-name {
-    font-size: 14px; color: var(--text-muted);
-    text-align: center; margin-bottom: 20px;
-    word-break: break-all;
+  .row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .row.fail { color: var(--err); }
+  .row a {
+    color: #2a1f14; background: var(--ok); text-decoration: none;
+    padding: 6px 12px; border-radius: 10px; font-weight: 600; font-size: 13px; white-space: nowrap;
   }
-  .convert-btn {
-    width: 100%; padding: 16px;
-    background: var(--primary); color: white;
-    border: none; border-radius: 10px;
-    font-size: 18px; font-weight: 600;
-    cursor: pointer; transition: all 0.2s;
-  }
-  .convert-btn:disabled {
-    background: var(--primary-disabled); color: #888; cursor: not-allowed;
-  }
-  .convert-btn:not(:disabled):active { transform: scale(0.98); }
-  
-  .status-box {
-    margin-top: 20px; padding: 12px;
-    background: #000; border-radius: 8px;
-    font-family: monospace; font-size: 12px;
-    color: #00ff00; height: 120px;
-    overflow-y: auto; display: none;
-    white-space: pre-wrap; word-wrap: break-word;
-  }
-  .status-box.error { color: #ff5555; }
-  .status-box.visible { display: block; }
-  .spinner {
-    display: inline-block; width: 16px; height: 16px;
-    border: 2px solid rgba(255,255,255,0.3); border-radius: 50%;
-    border-top-color: #fff; animation: spin 1s ease-in-out infinite;
-    margin-right: 8px; vertical-align: middle;
-  }
-  @keyframes spin { to { transform: rotate(360deg); } }
+  .log { margin-top: 14px; font-size: 12px; color: var(--muted); text-align: center; min-height: 16px; word-break: break-word; }
+  .log.error { color: var(--err); }
 </style>
 </head>
 <body>
-
-<div class="container">
+<div class="card">
   <h1>MP3 → OGG</h1>
+  <div class="sub">Всё работает прямо в браузере, файлы никуда не отправляются</div>
 
-  <div class="file-input-wrapper">
+  <label class="pick">
+    Выбрать MP3-файлы
     <input type="file" id="fileInput" accept=".mp3,audio/mpeg" multiple>
-    <div class="file-btn">Выбрать файлы</div>
-  </div>
-  
-  <div class="file-name" id="fileName">Файлы не выбраны</div>
-  
-  <button class="convert-btn" id="convertBtn" disabled>Конвертировать</button>
-  
-  <div class="status-box" id="statusBox"></div>
+  </label>
+  <div class="hint" id="fileName">Файлы не выбраны</div>
+
+  <button class="btn" id="convertBtn" disabled>Конвертировать</button>
+  <div class="bar" id="bar"><div id="barFill"></div></div>
+  <div class="results" id="results"></div>
+  <div class="log" id="log"></div>
 </div>
 
-<!-- Подключаем ЛОКАЛЬНУЮ библиотеку -->
-<script src="./ffmpeg.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js"></script>
 <script>
-  const { FFmpeg } = FFmpegWASM;
-  const ffmpeg = new FFmpeg();
-  
-  const fileInput = document.getElementById('fileInput');
-  const fileName = document.getElementById('fileName');
-  const convertBtn = document.getElementById('convertBtn');
-  const statusBox = document.getElementById('statusBox');
+  const FF_BASE   = 'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd';
+  const CORE_BASE = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd';
 
-  function log(msg, isError = false) {
-    statusBox.classList.add('visible');
-    if (isError) statusBox.classList.add('error');
-    if (statusBox.childNodes.length > 30) statusBox.removeChild(statusBox.firstChild);
-    
-    const line = document.createElement('div');
-    line.textContent = `> ${msg}`;
-    statusBox.appendChild(line);
-    statusBox.scrollTop = statusBox.scrollHeight;
+  const fileInput  = document.getElementById('fileInput');
+  const fileName   = document.getElementById('fileName');
+  const convertBtn = document.getElementById('convertBtn');
+  const results    = document.getElementById('results');
+  const logEl      = document.getElementById('log');
+  const bar        = document.getElementById('bar');
+  const barFill    = document.getElementById('barFill');
+
+  let ffmpeg = null;
+
+  function setLog(msg, isError = false) {
+    logEl.textContent = msg;
+    logEl.classList.toggle('error', isError);
   }
 
-  ffmpeg.on('log', ({ message }) => {
-    if (message.includes('frame=') || message.includes('size=')) return;
-    console.log("FFmpeg:", message);
-  });
+  // Скачиваем файл и превращаем в blob: ссылку своего origin.
+  // Именно это обходит ошибку "Script cannot be accessed from origin".
+  async function toBlobURL(url, mime) {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('HTTP ' + r.status + ' для ' + url.split('/').pop());
+    const blob = await r.blob();
+    return URL.createObjectURL(new Blob([blob], { type: mime }));
+  }
+
+  async function loadFFmpeg() {
+    if (ffmpeg && ffmpeg.loaded) return;
+    ffmpeg = new FFmpegWASM.FFmpeg();
+    ffmpeg.on('progress', ({ progress }) => {
+      const p = Math.max(0, Math.min(1, progress));
+      barFill.style.width = (p * 100).toFixed(0) + '%';
+    });
+    setLog('Загружаю конвертер (один раз, ~30 МБ)...');
+    await ffmpeg.load({
+      classWorkerURL: await toBlobURL(FF_BASE + '/814.ffmpeg.js', 'text/javascript'),
+      coreURL: await toBlobURL(CORE_BASE + '/ffmpeg-core.js', 'text/javascript'),
+      wasmURL: await toBlobURL(CORE_BASE + '/ffmpeg-core.wasm', 'application/wasm'),
+    });
+  }
+
+  function addRow(text, href, downloadName, failed) {
+    const row = document.createElement('div');
+    row.className = 'row' + (failed ? ' fail' : '');
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = text;
+    row.appendChild(name);
+    if (href) {
+      const a = document.createElement('a');
+      a.href = href;
+      a.download = downloadName;
+      a.textContent = 'Скачать';
+      row.appendChild(a);
+    }
+    results.appendChild(row);
+  }
 
   fileInput.addEventListener('change', () => {
     const files = fileInput.files;
-    if (files.length > 0) {
-      convertBtn.disabled = false;
-      fileName.textContent = files.length === 1 ? files[0].name : `Выбрано файлов: ${files.length}`;
-    } else {
-      convertBtn.disabled = true;
-      fileName.textContent = "Файлы не выбраны";
-    }
+    convertBtn.disabled = files.length === 0;
+    fileName.textContent = files.length === 0
+      ? 'Файлы не выбраны'
+      : files.length === 1 ? files[0].name : 'Выбрано файлов: ' + files.length;
+    results.innerHTML = '';
+    setLog('');
   });
 
   convertBtn.addEventListener('click', async () => {
@@ -142,66 +157,60 @@
     if (!files.length) return;
 
     convertBtn.disabled = true;
-    convertBtn.innerHTML = '<span class="spinner"></span>Загрузка FFmpeg...';
-    statusBox.innerHTML = '';
-    statusBox.classList.remove('error');
-    log("Инициализация...");
+    results.innerHTML = '';
+    bar.classList.add('on');
+    barFill.style.width = '0%';
+    convertBtn.textContent = 'Загрузка...';
 
     try {
-      if (!ffmpeg.loaded) {
-        await ffmpeg.load({
-          coreURL: './ffmpeg-core.js',
-          wasmURL: 'https://jsdelivr.net',
-          classWorkerURL: './814.ffmpeg.js'
-        });
-      }
-      log("FFmpeg успешно загружен.");
+      await loadFFmpeg();
     } catch (err) {
-      log(`Ошибка загрузки ядра: ${err.message}`, true);
-      convertBtn.innerHTML = 'Ошибка инициализации';
-      setTimeout(() => { convertBtn.disabled = false; convertBtn.textContent = 'Конвертировать'; }, 3000);
+      setLog('Ошибка загрузки конвертера: ' + err.message + '. Проверь интернет/VPN и попробуй ещё раз.', true);
+      convertBtn.textContent = 'Конвертировать';
+      convertBtn.disabled = false;
+      bar.classList.remove('on');
+      ffmpeg = null;
       return;
     }
 
+    let okCount = 0;
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
-      const inName = `input_${i}.mp3`;
-      const outName = `output_${i}.ogg`;
-      
-      convertBtn.innerHTML = `<span class="spinner"></span>Конвертация ${i + 1}/${files.length}`;
-      log(`\nНачинаю: ${file.name}`);
+      const inName = 'input_' + i + '.mp3';
+      const outName = 'output_' + i + '.ogg';
+      convertBtn.textContent = 'Конвертация ' + (i + 1) + '/' + files.length;
+      setLog(file.name);
+      barFill.style.width = '0%';
 
       try {
-        const fileData = new Uint8Array(await file.arrayBuffer());
-        await ffmpeg.writeFile(inName, fileData);
-        await ffmpeg.exec(['-i', inName, '-c:a', 'libvorbis', '-q:a', '5', outName]);
+        await ffmpeg.writeFile(inName, new Uint8Array(await file.arrayBuffer()));
+        const code = await ffmpeg.exec(['-i', inName, '-vn', '-c:a', 'libvorbis', '-q:a', '5', outName]);
+        if (code !== 0) throw new Error('ffmpeg вернул код ' + code);
         const data = await ffmpeg.readFile(outName);
-        
-        const blob = new Blob([data.buffer], { type: 'audio/ogg' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = file.name.replace(/\.mp3$/i, '.ogg');
-        
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        await ffmpeg.deleteFile(inName);
-        await ffmpeg.deleteFile(outName);
-        
-        log(`✓ Успех: ${file.name}`);
+        const url = URL.createObjectURL(new Blob([data], { type: 'audio/ogg' }));
+        const outFile = file.name.replace(/\.mp3$/i, '') + '.ogg';
+        addRow('✓ ' + outFile, url, outFile, false);
+        okCount++;
+        // Для одного файла скачиваем сразу
+        if (files.length === 1) {
+          const a = document.createElement('a');
+          a.href = url; a.download = outFile;
+          document.body.appendChild(a); a.click(); a.remove();
+        }
       } catch (err) {
-        log(`✗ Ошибка для ${file.name}: ${err.message}`, true);
+        addRow('✗ ' + file.name + ': ' + err.message, null, null, true);
       }
+      try { await ffmpeg.deleteFile(inName); } catch (e) {}
+      try { await ffmpeg.deleteFile(outName); } catch (e) {}
     }
 
+    barFill.style.width = '100%';
+    setLog(okCount + ' из ' + files.length + ' готово. Нажми «Скачать» у нужного файла.');
     convertBtn.textContent = 'Готово!';
     setTimeout(() => {
-      convertBtn.innerHTML = 'Конвертировать';
+      convertBtn.textContent = 'Конвертировать';
       convertBtn.disabled = false;
-    }, 2000);
+    }, 1500);
   });
 </script>
 </body>
